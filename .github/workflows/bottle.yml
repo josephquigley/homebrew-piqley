@@ -1,0 +1,39 @@
+name: Build Homebrew Bottle
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag from piqley-cli (e.g. v1.0.0)"
+        required: true
+
+jobs:
+  bottle:
+    strategy:
+      matrix:
+        os: [macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@master
+
+      - name: Tap and install from source
+        run: |
+          brew tap josephquigley/piqley "${{ github.workspace }}"
+          brew install --build-bottle josephquigley/piqley/piqley
+
+      - name: Create bottle
+        run: |
+          cd ~
+          brew bottle --json --root-url="https://github.com/josephquigley/piqley-cli/releases/download/${{ inputs.tag }}" josephquigley/piqley/piqley
+
+      - name: Upload bottle to piqley-cli release
+        env:
+          GH_TOKEN: ${{ secrets.PIQLEY_CLI_TOKEN }}
+        run: |
+          cd ~
+          gh release upload "${{ inputs.tag }}" piqley--*.tar.gz --repo josephquigley/piqley-cli
+          echo "Bottle uploaded. Update formula with the following JSON:"
+          cat piqley--*.json
